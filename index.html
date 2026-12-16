@@ -152,7 +152,7 @@
   <div class="panel" style="width:min(420px,94vw);text-align:center">
     <div style="font-size:52px;line-height:1.2">🎂</div>
     <h2>顗婷生日特別版</h2>
-    <div class="sub">輸入密碼才能進來玩<br>提示：她的生日，四個數字</div>
+    <div class="sub">輸入密碼才能進來玩</div>
     <div style="margin:14px 0 6px"><input id="pinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="••••"></div>
     <div id="pinError" style="color:#ef4444;font-size:13px;min-height:18px"></div>
     <div class="foot" style="justify-content:center">
@@ -1290,7 +1290,7 @@ async function tryUnlock() {
     else openCharSelect();
     toast("解鎖成功，生日快樂 🎉", 1400);
   } else {
-    $("pinError").textContent = "密碼不對喔，再想想她的生日";
+    $("pinError").textContent = "密碼不對喔，再想想";
     const inp = $("pinInput");
     inp.classList.remove("pinShake"); void inp.offsetWidth; inp.classList.add("pinShake");
     inp.value = "";
