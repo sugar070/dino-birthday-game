@@ -104,6 +104,18 @@
   }
   #hexColor { width: 64px; height: 48px; border: none; background: none; cursor: pointer; padding: 0; }
   .empty { grid-column: 1 / -1; text-align: center; color: #999; padding: 40px 10px; line-height: 1.8; }
+
+  .charRow { display:flex; gap:12px; justify-content:center; flex-wrap:wrap; margin:10px 0 4px; }
+  .charCard { width:150px; padding:16px 8px 12px; border:3px solid #e5e5e5; border-radius:18px; background:#fff; cursor:pointer; text-align:center; transition:transform .12s, border-color .12s; }
+  .charCard:hover { transform:translateY(-3px); }
+  .charCard.selected { border-color:#ff4d8d; background:#fff0f6; box-shadow:0 6px 18px rgba(255,77,141,.25); }
+  .charCard .face { font-size:56px; line-height:1.15; display:block; }
+  .charCard .cname { font-weight:700; font-size:17px; margin-top:6px; }
+  .charCard .cdesc { font-size:12px; color:#888; margin-top:3px; }
+  @keyframes charBounce { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-8px)} }
+  @keyframes chairRun { 0%,100%{transform:translate(0,0) rotate(-4deg)} 25%{transform:translate(3px,-7px) rotate(3deg)} 50%{transform:translate(0,0) rotate(5deg)} 75%{transform:translate(-3px,-7px) rotate(-3deg)} }
+  .animBounce { animation:charBounce 0.9s ease-in-out infinite; }
+  .animChair { animation:chairRun 0.55s ease-in-out infinite; }
 </style>
 </head>
 <body>
@@ -113,7 +125,7 @@
     <button id="btnSound" type="button">🔊 音效：ON</button>
     <button id="btnColor" type="button">換顏色</button>
     <button id="btnPick" type="button">恐龍自訂色</button>
-    <button id="btnSkin" type="button">造型：原版</button>
+    <button id="btnSkin" type="button">角色：小恐龍</button>
     <button id="btnWall" type="button">📸 回憶牆（M）</button>
     <button id="btnPhotos" type="button">上傳生日照片</button>
     <button id="btnSave" type="button">💾 存檔備份</button>
@@ -126,6 +138,31 @@
     <button id="btnRestart" type="button">重新開始</button>
   </div>
   <p id="hint">電腦也可以用空白鍵／↑ 跳、↓ 蹲、M 開回憶牆。短按放開才小跳，按住超過一下會自動大跳，跟原本一樣喔。</p>
+</div>
+
+
+<div class="overlay" id="charOverlay">
+  <div class="panel" style="width:min(560px,94vw);text-align:center">
+    <h2>選一個角色陪你跑 🎂</h2>
+    <div class="sub">點角色就開始，之後也能從上面的「角色」按鈕再換</div>
+    <div class="charRow">
+      <div class="charCard" data-char="dino">
+        <span class="face animBounce">🦖</span>
+        <div class="cname">小恐龍</div>
+        <div class="cdesc">原版主角，可以換顏色</div>
+      </div>
+      <div class="charCard" data-char="dewdrop">
+        <span class="face animBounce">💧</span>
+        <div class="cname">小水滴</div>
+        <div class="cdesc">圓滾滾，跳起來很 Q</div>
+      </div>
+      <div class="charCard" data-char="chair">
+        <span class="face animChair">🪑</span>
+        <div class="cname">顗婷</div>
+        <div class="cdesc">椅子戰神，坐著都贏</div>
+      </div>
+    </div>
+  </div>
 </div>
 
 <div class="overlay" id="wallOverlay">
@@ -446,6 +483,7 @@ const G = {
   dinoX: 90, dinoTop: GROUND_Y - 54, dinoVy: 0, onGround: true, ducking: false,
   dinoW: 54, hStand: 54, hDuck: 36,
   skin: store.get("dinoBirthdaySkin", "cute"),
+  character: store.get("dinoBirthdayCharacter", null),
   colorIdx: 0, dinoColor: store.get("dinoBirthdayColor", DINO_PALETTE[0]),
   soundOn: store.get("dinoBirthdaySound", true),
   obstacles: [], spawnCooldown: 0, gullCooldown: 0, noGroundUntil: 0,
@@ -724,7 +762,7 @@ function stepPhysics() {
 }
 function dinoBBox() {
   const h = G.ducking ? G.hDuck : G.hStand;
-  if (G.skin === "cute") return { x: G.dinoX, y: G.dinoTop, w: G.dinoW, h };
+  if (G.character !== "dewdrop") return { x: G.dinoX, y: G.dinoTop, w: G.dinoW, h };
   return { x: G.dinoX + 2, y: G.dinoTop + 2, w: 42, h: h - 2 };
 }
 function obstacleBBox(o) {
@@ -782,8 +820,8 @@ function step() {
     if (!G.onGround && !G.ducking && !G.gameOver) {
       const chance = G.dinoVy < 0 ? 0.45 : 0.25;
       if (Math.random() < chance) {
-        const tx = G.skin === "cute" ? G.dinoX - 6 : G.dinoX + 6;
-        const ty = G.dinoTop + (G.skin === "cute" ? 34 : 40);
+        const tx = G.character !== "dewdrop" ? G.dinoX - 6 : G.dinoX + 6;
+        const ty = G.dinoTop + (G.character !== "dewdrop" ? 34 : 40);
         const n = Math.random() < 0.6 ? 1 : 2;
         for (let i = 0; i < n; i++) emitSparkle(tx + randi(-2, 2), ty + randi(-2, 2));
       }
@@ -878,6 +916,48 @@ function drawCute(top, legMode, duck, ox) {
     ctx.fillStyle = "#ff8fb1"; ell(x + 42.5, top + 16.5, 2.8, 2.8); ctx.fill();
   }
 }
+
+function drawChair(top, legMode, duck, ox) {
+  /* 顗婷的椅子：會跑的椅子，椅背在左、坐墊粉紅、頭上戴派對帽 */
+  const x = G.dinoX + ox;
+  const wood = "#b07a45", woodDark = "#8a5a2e", cushion = "#ff8fb1";
+  const running = G.started && G.onGround && !duck && !G.gameOver;
+  const swing = running ? Math.sin(Date.now() / 85) * 9 : 0;
+  const bob = running ? Math.abs(Math.sin(Date.now() / 85)) * -3 : 0;
+  const seatY = top + (duck ? 20 : 30) + bob;
+  const backTop = top + (duck ? 6 : 2) + bob;
+  ctx.lineCap = "round";
+  /* legs (animated run) */
+  ctx.strokeStyle = woodDark; ctx.lineWidth = 6;
+  const legBottom = top + (duck ? 36 : 54);
+  const tuck = !G.onGround ? 6 : 0;
+  ctx.beginPath();
+  ctx.moveTo(x + 12, seatY + 6); ctx.lineTo(x + 12 - swing, legBottom - tuck); ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(x + 42, seatY + 6); ctx.lineTo(x + 42 + swing, legBottom - tuck); ctx.stroke();
+  /* feet */
+  ctx.fillStyle = "#ff4d8d";
+  ell(x + 12 - swing + 3, legBottom - tuck, 6, 3.5); ctx.fill();
+  ell(x + 42 + swing + 3, legBottom - tuck, 6, 3.5); ctx.fill();
+  /* backrest */
+  ctx.fillStyle = wood;
+  rr(x + 4, backTop, 11, seatY - backTop + 4, 5); ctx.fill();
+  ctx.fillStyle = "#fff3e0";
+  rr(x + 7, backTop + 8, 5, Math.max(4, seatY - backTop - 16), 2.5); ctx.fill();
+  /* seat + cushion */
+  ctx.fillStyle = wood;
+  rr(x + 4, seatY, 46, 8, 3); ctx.fill();
+  ctx.fillStyle = cushion;
+  rr(x + 10, seatY - 6, 38, 8, 4); ctx.fill();
+  /* party hat on backrest */
+  poly([[x + 2, backTop + 2], [x + 10, backTop - 14], [x + 18, backTop + 2]]);
+  ctx.fillStyle = "#ff4d8d"; ctx.fill();
+  ctx.fillStyle = "#facc15"; ell(x + 10, backTop - 15, 4, 4); ctx.fill();
+  /* face on backrest */
+  ctx.fillStyle = "#1e1e1e"; ell(x + 10, backTop + 12, 2, 2.6); ctx.fill();
+  ctx.fillStyle = "#ff8fb1"; ell(x + 13.5, backTop + 17, 2.6, 2.2); ctx.fill();
+}
+
 function drawDewdrop(top, duck, ox) {
   const baseX = G.dinoX + 25 + ox, baseY = top + 52, s = 0.22, sy = duck ? s * 0.6 : s;
   const P = (px, py) => [baseX + px * s, baseY + py * sy];
@@ -1102,8 +1182,9 @@ function draw() {
     ctx.restore();
   }
   /* dino */
-  if (G.skin === "cute") drawCute(G.dinoTop, G.animFrame, G.ducking, ox);
-  else drawDewdrop(G.dinoTop, G.ducking, ox);
+  if (G.character === "chair") drawChair(G.dinoTop, G.animFrame, G.ducking, ox);
+  else if (G.character === "dewdrop") drawDewdrop(G.dinoTop, G.ducking, ox);
+  else drawCute(G.dinoTop, G.animFrame, G.ducking, ox);
   /* confetti + fireworks */
   for (const p of G.confetti) {
     ctx.save(); ctx.globalAlpha = clamp(p.life / p.maxlife, 0, 1);
@@ -1162,10 +1243,40 @@ function loop() {
   draw();
   requestAnimationFrame(loop);
 }
+
+/* ---------- character select ---------- */
+const CHAR_NAMES = { dino: "小恐龍", dewdrop: "小水滴", chair: "顗婷🪑" };
+function markSelectedChar() {
+  document.querySelectorAll(".charCard").forEach(card => {
+    card.classList.toggle("selected", card.dataset.char === G.character);
+  });
+}
+function openCharSelect() {
+  markSelectedChar();
+  if (G.started && !G.gameOver) G.paused = true;
+  $("charOverlay").classList.add("open");
+}
+document.querySelectorAll(".charCard").forEach(card => {
+  card.addEventListener("click", () => {
+    unlockAudio();
+    G.character = card.dataset.char;
+    G.skin = G.character === "dewdrop" ? "dewdrop" : "cute";
+    store.set("dinoBirthdayCharacter", G.character);
+    store.set("dinoBirthdaySkin", G.skin);
+    if (G.onGround) G.dinoTop = GROUND_Y - (G.ducking ? G.hDuck : G.hStand);
+    refreshToolbar();
+    $("charOverlay").classList.remove("open");
+    if (G.paused) { G.paused = false; }
+    else startCountdown();
+    toast("就決定是你了，" + CHAR_NAMES[G.character] + "！", 1200);
+  });
+});
+
 /* ---------- toolbar ---------- */
+if (!G.character) G.character = G.skin === "dewdrop" ? "dewdrop" : "dino";
 function refreshToolbar() {
   $("btnSound").textContent = G.soundOn ? "🔊 音效：ON" : "🔇 音效：OFF";
-  $("btnSkin").textContent = G.skin === "cute" ? "造型：原版" : "造型：水滴";
+  $("btnSkin").textContent = "角色：" + (CHAR_NAMES[G.character] || "小恐龍");
 }
 $("btnSound").addEventListener("click", () => {
   unlockAudio(); startCountdown();
@@ -1179,13 +1290,7 @@ $("btnColor").addEventListener("click", () => {
   store.set("dinoBirthdayColor", G.dinoColor);
   toast("DINO " + G.dinoColor.toUpperCase(), 700);
 });
-$("btnSkin").addEventListener("click", () => {
-  unlockAudio(); startCountdown();
-  G.skin = G.skin === "cute" ? "dewdrop" : "cute";
-  store.set("dinoBirthdaySkin", G.skin);
-  if (G.onGround) G.dinoTop = GROUND_Y - (G.ducking ? G.hDuck : G.hStand);
-  refreshToolbar();
-});
+$("btnSkin").addEventListener("click", () => { unlockAudio(); openCharSelect(); });
 $("btnRestart").addEventListener("click", () => { unlockAudio(); resetGame(); });
 
 /* hex picker */
@@ -1397,7 +1502,7 @@ $("btnClearPhotos").addEventListener("click", () => {
 $("btnSave").addEventListener("click", () => { unlockAudio(); $("saveOverlay").classList.add("open"); });
 $("btnSaveClose").addEventListener("click", () => $("saveOverlay").classList.remove("open"));
 $("btnSaveExport").addEventListener("click", () => {
-  const data = { best: G.best, wall: G.wallRecords, color: G.dinoColor, skin: G.skin, sound: G.soundOn };
+  const data = { best: G.best, wall: G.wallRecords, color: G.dinoColor, skin: G.skin, character: G.character, sound: G.soundOn };
   $("saveCode").value = btoa(unescape(encodeURIComponent(JSON.stringify(data))));
   $("saveCode").select();
   if (navigator.clipboard) navigator.clipboard.writeText($("saveCode").value).catch(() => {});
@@ -1410,6 +1515,7 @@ $("btnSaveImport").addEventListener("click", () => {
     if (Array.isArray(data.wall)) { G.wallRecords = data.wall.slice(-260); saveWall(); }
     if (data.color) { G.dinoColor = data.color; store.set("dinoBirthdayColor", G.dinoColor); }
     if (data.skin) { G.skin = data.skin; store.set("dinoBirthdaySkin", G.skin); }
+    if (data.character) { G.character = data.character; store.set("dinoBirthdayCharacter", G.character); }
     if (typeof data.sound === "boolean") { G.soundOn = data.sound; store.set("dinoBirthdaySound", G.soundOn); }
     refreshToolbar();
     $("saveOverlay").classList.remove("open");
@@ -1437,6 +1543,7 @@ function fitCanvas() {
 window.addEventListener("resize", fitCanvas);
 fitCanvas();
 refreshToolbar();
+openCharSelect();
 /* preload a handful of birthday photos so the first milestone shows instantly;
    the rest load on demand when they are picked or opened in the wall */
 [...EMBEDDED_PHOTOS].sort(() => Math.random() - 0.5).slice(0, 16).forEach(p => getImg(p.src));
