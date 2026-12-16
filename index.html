@@ -116,6 +116,11 @@
   @keyframes chairRun { 0%,100%{transform:translate(0,0) rotate(-4deg)} 25%{transform:translate(3px,-7px) rotate(3deg)} 50%{transform:translate(0,0) rotate(5deg)} 75%{transform:translate(-3px,-7px) rotate(-3deg)} }
   .animBounce { animation:charBounce 0.9s ease-in-out infinite; }
   .animChair { animation:chairRun 0.55s ease-in-out infinite; }
+
+  #pinInput { width:180px; font-size:32px; letter-spacing:14px; text-align:center; padding:10px 6px 10px 20px; border:3px solid #ffd3e6; border-radius:16px; outline:none; }
+  #pinInput:focus { border-color:#ff4d8d; }
+  @keyframes pinShake { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-9px)} 40%{transform:translateX(9px)} 60%{transform:translateX(-6px)} 80%{transform:translateX(6px)} }
+  .pinShake { animation:pinShake .45s ease; border-color:#ef4444 !important; }
 </style>
 </head>
 <body>
@@ -129,6 +134,7 @@
     <button id="btnWall" type="button">📸 回憶牆（M）</button>
     <button id="btnPhotos" type="button">上傳生日照片</button>
     <button id="btnSave" type="button">💾 存檔備份</button>
+    <button id="btnLock" type="button">🔒 鎖定</button>
     <input id="photoInput" type="file" accept="image/*" multiple hidden>
   </div>
   <div id="stage"><canvas id="game" width="900" height="360"></canvas></div>
@@ -140,6 +146,20 @@
   <p id="hint">電腦也可以用空白鍵／↑ 跳、↓ 蹲、M 開回憶牆。短按放開才小跳，按住超過一下會自動大跳，跟原本一樣喔。</p>
 </div>
 
+
+
+<div class="overlay" id="lockOverlay">
+  <div class="panel" style="width:min(420px,94vw);text-align:center">
+    <div style="font-size:52px;line-height:1.2">🎂</div>
+    <h2>顗婷生日特別版</h2>
+    <div class="sub">輸入密碼才能進來玩<br>提示：她的生日，四個數字</div>
+    <div style="margin:14px 0 6px"><input id="pinInput" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="••••"></div>
+    <div id="pinError" style="color:#ef4444;font-size:13px;min-height:18px"></div>
+    <div class="foot" style="justify-content:center">
+      <button id="btnUnlock" type="button" style="background:#ff4d8d;color:#fff;border-color:#ff4d8d;font-size:16px;padding:10px 28px">解鎖 🔓</button>
+    </div>
+  </div>
+</div>
 
 <div class="overlay" id="charOverlay">
   <div class="panel" style="width:min(560px,94vw);text-align:center">
@@ -1244,6 +1264,51 @@ function loop() {
   requestAnimationFrame(loop);
 }
 
+
+/* ---------- password gate ---------- */
+const PIN_HASH = "d102a5e24978f472c57411fb2d5a04a7e23451955316112d8276637bda628eb0";
+async function pinOk(pin) {
+  try {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pin));
+    const hex = [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+    return hex === PIN_HASH;
+  } catch (e) { return false; }
+}
+function openLock() {
+  if (G.started && !G.gameOver) G.paused = true;
+  $("pinInput").value = ""; $("pinError").textContent = "";
+  $("lockOverlay").classList.add("open");
+  setTimeout(() => { try { $("pinInput").focus(); } catch (e) {} }, 60);
+}
+async function tryUnlock() {
+  const pin = $("pinInput").value.trim();
+  if (await pinOk(pin)) {
+    store.set("dinoBirthdayUnlocked", true);
+    $("lockOverlay").classList.remove("open");
+    sfx("milestone");
+    if (G.paused) { G.paused = false; }
+    else openCharSelect();
+    toast("解鎖成功，生日快樂 🎉", 1400);
+  } else {
+    $("pinError").textContent = "密碼不對喔，再想想她的生日";
+    const inp = $("pinInput");
+    inp.classList.remove("pinShake"); void inp.offsetWidth; inp.classList.add("pinShake");
+    inp.value = "";
+    sfx("hit");
+  }
+}
+$("btnUnlock").addEventListener("click", () => { unlockAudio(); tryUnlock(); });
+$("pinInput").addEventListener("keydown", e => { if (e.key === "Enter") { unlockAudio(); tryUnlock(); } });
+$("pinInput").addEventListener("input", e => {
+  e.target.value = e.target.value.replace(/[^0-9]/g, "").slice(0, 4);
+  if (e.target.value.length === 4) { unlockAudio(); tryUnlock(); }
+});
+$("btnLock").addEventListener("click", () => {
+  unlockAudio();
+  store.set("dinoBirthdayUnlocked", false);
+  openLock();
+});
+
 /* ---------- character select ---------- */
 const CHAR_NAMES = { dino: "小恐龍", dewdrop: "小水滴", chair: "顗婷🪑" };
 function markSelectedChar() {
@@ -1543,7 +1608,7 @@ function fitCanvas() {
 window.addEventListener("resize", fitCanvas);
 fitCanvas();
 refreshToolbar();
-openCharSelect();
+if (store.get("dinoBirthdayUnlocked", false)) openCharSelect(); else openLock();
 /* preload a handful of birthday photos so the first milestone shows instantly;
    the rest load on demand when they are picked or opened in the wall */
 [...EMBEDDED_PHOTOS].sort(() => Math.random() - 0.5).slice(0, 16).forEach(p => getImg(p.src));
